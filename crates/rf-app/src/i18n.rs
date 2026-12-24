@@ -17,5 +17,5 @@ pub fn set(lang: Lang) {
 /// with the sidebar on the left). Only the layout follows this: the text itself keeps its own direction (`crate::rtl`).
 /// The windows are drawn again by the settings change.
 pub fn set_layout(dir: crate::settings::LayoutDirection, lang: Lang) {
-    gpui_kit::set_layout_rtl(dir.is_rtl(lang));
+    gpui::set_layout_rtl(dir.is_rtl(lang));
 }
