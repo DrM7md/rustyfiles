@@ -6109,6 +6109,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         sw("menu-win-icons", p, s.menu_windows_icons, |s, v| s.menu_windows_icons = v),
     ))));
     let hidden = s.sidebar_hidden.clone();
+    let home_hidden = s.home_hidden.clone();
     let libs = s.show_libraries;
     let user_folders = s.sidebar_user_folders;
     let recent = s.sidebar_recent;
@@ -6133,6 +6134,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         None,
         move || {
             let shown = |k: &str| !hidden.iter().any(|h| h == k);
+            let on_home = |k: &str| !home_hidden.iter().any(|h| h == k);
             vec![
                 // (issue 3576)
                 sub(&pp, t!("Ana Sayfa"), Some(t!("En üstteki satır; kapalıyken adres çubuğundaki ev düğmesi yine oraya götürür")), switch("sb-home-shown", &pp, shown("home"), {
@@ -6173,10 +6175,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                         s.projects_on = !projects_on;
                     })
                 })),
-                sub(&pp, t!("Sürücüler"), None, switch("sb-drives", &pp, shown("drives"), {
-                    let on = shown("drives");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "drives", !on))
-                })),
+                home_section_row(&pp, t!("Sürücüler"), "sb-drives", "drives", shown("drives"), on_home("drives")),
                 sub(&pp, t!("Sürücülerin doluluk çubuğu"), Some(t!("Her sürücünün adının altında ne kadarının dolu olduğunu gösteren ince çubuk")), switch("sb-drive-bars", &pp, bars, move |_, cx| {
                     settings::update(cx, |s| s.sidebar_drive_bars = !bars)
                 })),
@@ -6190,10 +6189,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     settings::update(cx, |s| s.sidebar_eject_button = !eject)
                 })),
                 // phones and cameras, apart from the drives (issue 4976)
-                sub(&pp, t!("Cihazlar"), None, switch("sb-devices", &pp, shown("devices"), {
-                    let on = shown("devices");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "devices", !on))
-                })),
+                home_section_row(&pp, t!("Cihazlar"), "sb-devices", "devices", shown("devices"), on_home("devices")),
                 sub(&pp, t!("Bulut ve Linux"), None, switch("sb-cloud", &pp, shown("cloud"), {
                     let on = shown("cloud");
                     move |_, cx| settings::update(cx, |s| show_section(s, "cloud", !on))
@@ -6204,14 +6200,8 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 sub(&pp, t!("Ağ sürücüleri Ağ bölümünde"), Some(t!("Eşlenmiş ağ sürücüleri Sürücüler yerine Ağ bölümünde listelenir")), switch("sb-net-drives", &pp, net_apart, move |_, cx| {
                     settings::update(cx, |s| s.sidebar_network_drives_apart = !net_apart)
                 })),
-                sub(&pp, t!("Ağ"), None, switch("sb-net", &pp, shown("network"), {
-                    let on = shown("network");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "network", !on))
-                })),
-                sub(&pp, t!("Etiketler"), None, switch("sb-tags", &pp, shown("tags"), {
-                    let on = shown("tags");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "tags", !on))
-                })),
+                home_section_row(&pp, t!("Ağ"), "sb-net", "network", shown("network"), on_home("network")),
+                home_section_row(&pp, t!("Etiketler"), "sb-tags", "tags", shown("tags"), on_home("tags")),
                 // (discussion 720)
                 sub(&pp, t!("Geri Dönüşüm Kutusu"), None, switch("sb-recycle-shown", &pp, shown("recycle"), {
                     let on = shown("recycle");
@@ -10860,6 +10850,26 @@ fn show_home_section(s: &mut Settings, key: &str, show: bool) {
     if !show {
         s.home_hidden.push(key.to_string());
     }
+}
+
+/// The switch of a sidebar section that Home has too. While the section is off here, Home's own switch for it is under it: whoever
+/// hides the tags from the sidebar often wants them gone from Home as well, and looked for that here. The search is not told of it, as
+/// the row is under "Home page sections" already.
+fn home_section_row(p: &Palette, title: &str, id: &'static str, key: &'static str, shown: bool, on_home: bool) -> AnyElement {
+    let row = sub(p, title, None, switch(id, p, shown, move |_, cx| settings::update(cx, |s| show_section(s, key, !shown))));
+    if shown {
+        return row;
+    }
+    let home = h_flex()
+        .min_h(px(40.))
+        .pl(px(72.))
+        .pr_4()
+        .pb_2()
+        .gap_4()
+        .items_center()
+        .child(div().flex_1().min_w_0().text_sm().text_color(p.text_secondary).child(t!("Ana Sayfa'da göster")))
+        .child(switch((id, 1usize), p, on_home, move |_, cx| settings::update(cx, |s| show_home_section(s, key, !on_home))));
+    v_flex().child(row).child(home).into_any_element()
 }
 
 /// Shows or hides a sidebar section (`Settings::sidebar_hidden`).
